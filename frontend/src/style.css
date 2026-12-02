@@ -476,6 +476,8 @@ p {
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .kpi-badge.tone-low { color: var(--tone-low); background: rgba(13, 130, 118, 0.12); }
 .kpi-badge.tone-mid { color: var(--tone-mid); background: rgba(180, 83, 9, 0.12); }

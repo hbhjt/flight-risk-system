@@ -1,6 +1,6 @@
 # 航空分析工作台 · P0/P1 本地验收
 
-以仓库基线 `945add2` 实施。演示使用本机 FastAPI、半年真实聚合库和六月真实评分库。启动方式见[项目 README](../README.md)，生产构建后由 FastAPI 在本机 18000 端口提供页面。
+录屏定版为 [recording-v2](https://github.com/hbhjt/flight-risk-system/releases/tag/recording-v2)。以下截图取自本版生产构建。演示使用本机 FastAPI、半年真实聚合库和六月真实评分库。启动方式见[项目 README](../README.md)，生产构建后由 FastAPI 在本机 18000 端口提供页面。
 
 ## 真实截图
 

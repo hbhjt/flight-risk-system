@@ -173,7 +173,8 @@ const comparison = computed(() => {
         lineStyle: { color: '#b45309', type: 'dashed', width: 1.5 },
         label: {
           show: true,
-          position: 'end',
+          position: 'start',
+          distance: 6,
           formatter: '发布阈值 {c}%',
           color: '#b45309',
           fontSize: 11.5,

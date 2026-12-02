@@ -4,17 +4,17 @@
 
 ## 小组录屏快速启动
 
-安装 Python 3.10–3.12（含 pip、venv）和 Git，在终端运行：
+组员统一使用 `recording-v2`。安装 Python 3.10–3.12（含 pip、venv）和 Git，在终端运行以下命令。它们会新建独立的录屏目录。
 
 ```sh
-git clone --branch recording-v1 --depth 1 https://github.com/hbhjt/flight-risk-system.git
-cd flight-risk-system
+git clone --branch recording-v2 --depth 1 https://github.com/hbhjt/flight-risk-system.git aerolens-recording-v2
+cd aerolens-recording-v2
 python scripts/record_demo.py
 ```
 
 首次运行需联网，下载约 102 MiB 的配套演示包，并安装 FastAPI 和 Uvicorn。看到服务启动后打开 [本机工作台](http://localhost:18000/)。再次录制只需最后一行命令；按 Ctrl+C 停止。macOS / Linux 可将 `python` 换为 `python3`。录屏环境独立保存在当前仓库的 `.runtime/recording/`。
 
-下载缓慢时可从[固定版本的发布页](https://github.com/hbhjt/flight-risk-system/releases/tag/recording-2026-12-02.1)手动下载 `aerolens-recording-data.zip`，或接收同学转发的同一文件，然后运行 `python scripts/record_demo.py --bundle "ZIP的完整路径"`。脚本校验 SHA-256，再载入两个 SQLite 库和匹配的网页，无需安装 Node、Java、HDFS 或 Spark。默认端口被占用时可加 `--port 18001`，并在浏览器打开对应端口。
+下载缓慢时可从[固定版本的发布页](https://github.com/hbhjt/flight-risk-system/releases/tag/recording-v2)手动下载 `aerolens-recording-data.zip`，或接收同学转发的同一文件，然后运行 `python scripts/record_demo.py --bundle "ZIP的完整路径"`。脚本校验 SHA-256，再载入两个 SQLite 库和匹配的网页，无需安装 Node、Java、HDFS 或 Spark。默认端口已被占用时运行 `python scripts/record_demo.py --port 18001`，手动打开 http://localhost:18001/ 。PPT 第 14 页的链接使用默认端口 18000。
 
 **录屏材料**：[15 页公开版 PPT](delivery/flight-risk-defense.pptx)（第 14 页有三分钟路线） · [逐步操作与双尺寸截图](docs/workbench_review.md) · [讲解提纲](delivery/defense-notes.md)。启动后总览应显示 3,461,319 班；六月 DFW → LAX 有 602 班计划、594 班有效到达。复盘使用 6 月 1 日 AA1639。
 

@@ -54,6 +54,13 @@
   background-repeat: no-repeat;
   background-position: right 10px center;
 }
+.filter-bar select::picker-icon,
+.airport-ranking select::picker-icon,
+.band select::picker-icon,
+.route-list select::picker-icon,
+.error-table select::picker-icon {
+  display: none;
+}
 
 /* Airport Brief Spotlight */
 .airport-ranking { display: flex; flex-direction: column; }

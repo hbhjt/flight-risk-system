@@ -15,11 +15,11 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".runtime" / "recording"
-TAG = "recording-2026-12-02.1"
+TAG = "recording-v2"
 ASSET = "aerolens-recording-data.zip"
 URL = f"https://github.com/hbhjt/flight-risk-system/releases/download/{TAG}/{ASSET}"
-SHA256 = "4cd71b0e875abc3b21a63d62969f5114828ef4d3e9f185025b8240c9070a8dc0"
-BUNDLE_BYTES = 106976272
+SHA256 = "02d953b9fcca5c009c6cae656ec978b4f9ebf7d37c4f28deadc095ccbe91fa64"
+BUNDLE_BYTES = 106976303
 
 
 def download_bundle(archive):
