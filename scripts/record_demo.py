@@ -3,8 +3,10 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import http.client
+import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,7 +17,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".runtime" / "recording"
-TAG = "recording-v2"
+TAG = "recording-v2.1"
 ASSET = "aerolens-recording-data.zip"
 URL = f"https://github.com/hbhjt/flight-risk-system/releases/download/{TAG}/{ASSET}"
 SHA256 = "02d953b9fcca5c009c6cae656ec978b4f9ebf7d37c4f28deadc095ccbe91fa64"
@@ -23,42 +25,66 @@ BUNDLE_BYTES = 106976303
 
 
 def download_bundle(archive):
-    # Short requests can be retried independently on slow connections.
+    # Keep completed, individually verified parts when a connection or run stops.
     chunk_size = 4 * 1024 * 1024
-    with archive.open("wb") as out:
-        out.truncate(BUNDLE_BYTES)
+    hashes = json.loads((ROOT / "scripts" / "recording_parts.json").read_text(encoding="utf-8"))
+    parts = CACHE / "downloads" / SHA256
+    parts.mkdir(parents=True, exist_ok=True)
 
-    def fetch_range(start):
+    def fetch_part(index):
+        part = parts / f"{index:03d}"
+        start = index * chunk_size
         end = min(start + chunk_size, BUNDLE_BYTES) - 1
-        expected = end - start + 1
-        for attempt in range(3):
+        size = end - start + 1
+        if part.is_file() and part.stat().st_size == size:
+            if hashlib.sha256(part.read_bytes()).hexdigest() == hashes[index]:
+                return size
+        received = bytearray()
+        stalls = 0
+        while len(received) < size:
+            position = start + len(received)
             request = urllib.request.Request(
-                f"{URL}?part={start}&attempt={attempt}",
-                headers={"User-Agent": "AEROLENS-recording", "Range": f"bytes={start}-{end}"},
+                f"{URL}?start={position}&end={end}&retry={stalls}",
+                headers={"User-Agent": "AEROLENS-recording", "Range": f"bytes={position}-{end}"},
             )
             try:
                 with urllib.request.urlopen(request, timeout=60) as source:
-                    if source.headers.get("Content-Range") != f"bytes {start}-{end}/{BUNDLE_BYTES}":
+                    if source.headers.get("Content-Range") != f"bytes {position}-{end}/{BUNDLE_BYTES}":
                         raise OSError("下载服务未返回所请求的数据段")
-                    data = source.read(expected + 1)
-                    if len(data) != expected:
-                        raise OSError("演示包下载中断")
-                break
+                    while len(received) < size:
+                        block = source.read(min(65536, size - len(received)))
+                        if not block:
+                            break
+                        received.extend(block)
             except (OSError, http.client.HTTPException) as exc:
-                if attempt == 2:
-                    raise OSError("演示包下载未完成，请重试或用 --bundle 指定本地 ZIP。") from exc
-                time.sleep(attempt + 1)
-        with archive.open("r+b") as out:
-            out.seek(start)
-            out.write(data)
-        return expected
+                reason = str(exc).split("?")[0][:120]
+            else:
+                reason = "数据段提前结束"
+            if start + len(received) > position:
+                stalls = 0
+            else:
+                stalls += 1
+                if stalls >= 6:
+                    raise OSError(f"{reason}。请重新运行以续传，或用 --bundle 指定本地 ZIP。")
+                time.sleep(min(2 ** stalls, 12))
+        if hashlib.sha256(received).hexdigest() != hashes[index]:
+            raise ValueError(f"第 {index + 1} 段校验失败，请重新运行以续传。")
+        with tempfile.NamedTemporaryFile(dir=parts, delete=False) as out:
+            out.write(received)
+            part_temp = out.name
+        os.replace(part_temp, part)
+        return size
 
-    received = 0
+    received_bytes = 0
     with ThreadPoolExecutor(max_workers=4) as pool:
-        parts = [pool.submit(fetch_range, start) for start in range(0, BUNDLE_BYTES, chunk_size)]
-        for part in as_completed(parts):
-            received += part.result()
-            print(f"已下载 {received / BUNDLE_BYTES:.0%}", flush=True)
+        futures = [pool.submit(fetch_part, i) for i in range(len(hashes))]
+        for future in as_completed(futures):
+            received_bytes += future.result()
+            print(f"已校验 {received_bytes / BUNDLE_BYTES:.0%}", flush=True)
+    with archive.open("wb") as out:
+        for index in range(len(hashes)):
+            with (parts / f"{index:03d}").open("rb") as part:
+                shutil.copyfileobj(part, out)
 
 
 def prepare_bundle(local_bundle):

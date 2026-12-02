@@ -10,7 +10,7 @@
 
 ## 组员录屏
 
-从[录屏版发布页](https://github.com/hbhjt/flight-risk-system/releases/tag/recording-v2)获取配套版本，按项目首页命令克隆后，在仓库根目录运行 `python scripts/record_demo.py`。固定版数据库和网页会自动下载，详细环境要求与手动下载方法见[项目首页](../README.md)。[PPT](flight-risk-defense.pptx) 第 14 页列出操作顺序，第 15 页供四人自行认领。
+从[录屏版发布页](https://github.com/hbhjt/flight-risk-system/releases/tag/recording-v2.1)获取配套版本，按项目首页命令克隆后，在仓库根目录运行 `python scripts/record_demo.py`。固定版数据库和网页会自动下载，详细环境要求与手动下载方法见[项目首页](../README.md)。[PPT](flight-risk-defense.pptx) 第 14 页列出操作顺序，第 15 页供四人自行认领。
 
 ## 已有 WSL 开发环境
 
