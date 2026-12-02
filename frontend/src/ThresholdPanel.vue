@@ -5,10 +5,10 @@ const setting = ref('published')
 watch(() => props.model, () => { setting.value = 'published' })
 const matrix = computed(() => props.scenarios?.find(row => row.threshold === setting.value) || props.current.confusion)
 const measures = [
-  { title: '发出预警', value: m => m.tp + m.fp },
-  { title: '命中延误', value: m => m.tp },
-  { title: '误报', value: m => m.fp },
-  { title: '漏报', value: m => m.fn }
+  { title: '发出预警', value: m => m.tp + m.fp, tone: 'tone-primary' },
+  { title: '命中延误', value: m => m.tp, tone: 'tone-low' },
+  { title: '误报', value: m => m.fp, tone: 'tone-mid' },
+  { title: '漏报', value: m => m.fn, tone: 'tone-high' }
 ]
 const pct = v => (100 * v).toFixed(1) + '%'
 const count = v => v.toLocaleString('zh-CN')
@@ -28,7 +28,7 @@ function changeFromPublished(value) {
       </div>
     </div>
     <div class="threshold-numbers" aria-live="polite">
-      <div v-for="measure in measures" :key="measure.title"><span>{{measure.title}}</span><strong>{{count(measure.value(matrix))}}</strong><small>{{setting==='published'?'发布阈值下的班次':'较发布值 '+changeFromPublished(measure.value)+' 班'}}</small></div>
+      <div v-for="measure in measures" :key="measure.title" :class="measure.tone"><span>{{measure.title}}</span><strong>{{count(measure.value(matrix))}}</strong><small>{{setting==='published'?'发布阈值下的班次':'较发布值 '+changeFromPublished(measure.value)+' 班'}}</small></div>
     </div>
     <p>三档演示值用于观察误报与漏报的取舍。正式指标和单班复盘始终使用五月验证集选定的发布阈值。</p>
   </section>
