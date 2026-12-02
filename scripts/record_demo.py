@@ -3,7 +3,6 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,10 +12,10 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".runtime" / "recording"
-TAG = "recording-2026-12-02"
+TAG = "recording-2026-12-02.1"
 ASSET = "aerolens-recording-data.zip"
 URL = f"https://github.com/hbhjt/flight-risk-system/releases/download/{TAG}/{ASSET}"
-SHA256 = "d1066cbf01dc23fd0a4577276617809a496306b45ca77afc788db2ae6f92771c"
+SHA256 = "4cd71b0e875abc3b21a63d62969f5114828ef4d3e9f185025b8240c9070a8dc0"
 
 
 def prepare_bundle(local_bundle):
@@ -30,7 +29,14 @@ def prepare_bundle(local_bundle):
             print(f"正在下载演示数据和网页（约 102 MiB）\n{URL}", flush=True)
             request = urllib.request.Request(URL, headers={"User-Agent": "AEROLENS-recording"})
             with urllib.request.urlopen(request, timeout=90) as source, archive.open("wb") as out:
-                shutil.copyfileobj(source, out)
+                received = 0
+                next_report = 10 * 1024 * 1024
+                for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                    out.write(chunk)
+                    received += len(chunk)
+                    if received >= next_report:
+                        print(f"已下载 {received // (1024 * 1024)} MiB", flush=True)
+                        next_report += 10 * 1024 * 1024
         digest = hashlib.sha256()
         with archive.open("rb") as src:
             for chunk in iter(lambda: src.read(1024 * 1024), b""):
