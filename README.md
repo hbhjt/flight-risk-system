@@ -2,6 +2,22 @@
 
 基于BTS官方数据、HDFS、Spark、FastAPI和Vue的课程项目。
 
+## 小组录屏快速启动
+
+安装 Python 3.10–3.12（含 pip、venv）和 Git，在终端运行：
+
+```sh
+git clone --branch recording-2026-12-02 --depth 1 https://github.com/hbhjt/flight-risk-system.git
+cd flight-risk-system
+python scripts/record_demo.py
+```
+
+首次运行需联网，下载约 102 MiB 的配套演示包，并安装 FastAPI 和 Uvicorn。看到服务启动后打开 [本机工作台](http://localhost:18000/)。再次录制只需最后一行命令；按 Ctrl+C 停止。macOS / Linux 可将 `python` 换为 `python3`。录屏环境独立保存在当前仓库的 `.runtime/recording/`。
+
+下载缓慢时可从[固定版本的发布页](https://github.com/hbhjt/flight-risk-system/releases/tag/recording-2026-12-02)手动下载 `aerolens-recording-data.zip`，或接收同学转发的同一文件，然后运行 `python scripts/record_demo.py --bundle "ZIP的完整路径"`。脚本校验 SHA-256，再载入两个 SQLite 库和匹配的网页，无需安装 Node、Java、HDFS 或 Spark。默认端口被占用时可加 `--port 18001`，并在浏览器打开对应端口。
+
+**录屏材料**：[15 页公开版 PPT](delivery/flight-risk-defense.pptx)（第 14 页有三分钟路线） · [逐步操作与双尺寸截图](docs/workbench_review.md) · [讲解提纲](delivery/defense-notes.md)。启动后总览应显示 3,461,319 班；六月 DFW → LAX 有 602 班计划、594 班有效到达。复盘使用 6 月 1 日 AA1639。
+
 ## 当前进度
 
 方案已定稿：[最终方案](docs/final_plan.md)。六个月3461319条官方记录均已通过HDFS→Spark Standalone→SQLite→API处理与独立数量核对。四个页面、B0至B3真实模型实验及CSV/Parquet格式实验均已实现。报告、PPT、真实录屏和讲解稿已生成，待补真实成员信息。详见[实施清单](docs/implementation_plan.md)及[M2验收](docs/milestone_m2.md)。
@@ -139,6 +155,8 @@ bash scripts/run_benchmark.sh
 
 ## 现场演示
 
+新版工作台提供机场排名、全天航线对照、六月真实航班复盘、随机森林全局重要性和离线处理证据。四页双尺寸截图、验证命令、三分钟讲解顺序与讲解提示见[前端本地验收](docs/workbench_review.md)。
+
 1. 打开运行驾驶舱，机场简报按延误班次排名。选择六月，点击 DFW 进入航线探索，再选 LAX。上午延误 52/193 班，晚间 96/199 班，相差 21.3 个百分点。可切换比较时段或回放单个小时。
 2. 在风险复盘中选择六月已评分航班。先看分数，再展开真实标签，核对命中、误报、漏报或正确排除。
 3. 在实验验证中选 B3，比较发布阈值和演示值 20%。同一测试集上，误报减少 95,068 班，漏报增加 29,134 班。再查看同深度特征验证与相同输入的存储格式对照。
@@ -151,4 +169,4 @@ bash scripts/run_benchmark.sh
 
 代码与材料打包：`python scripts/package_delivery.py`；包含本地已发布数据库与前端构建的演示包：`python scripts/package_delivery.py --with-data`。两种ZIP均不提交GitHub，包内含文件清单和校验和。
 
-当前代码和交付材料已推送并通过远程main提交SHA核验。远程仓库为[hbhjt/flight-risk-system](https://github.com/hbhjt/flight-risk-system)，私有可见性。材料、代码和小型实验结果可随仓库更新，原始数据、模型大文件和数据库仍被忽略。
+当前代码和交付材料已推送并通过远程main提交SHA核验。远程仓库为[hbhjt/flight-risk-system](https://github.com/hbhjt/flight-risk-system)，公开可见性。材料、代码和小型实验结果可随仓库更新，原始数据、模型大文件和数据库不进入 Git 历史；匹配本版的演示数据和网页从 GitHub Releases 下载。

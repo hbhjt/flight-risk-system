@@ -132,7 +132,7 @@ def create_app(database=None, predictions=None, results_dir=None):
 
     from backend.ml_api import router
     app.include_router(router(predictions or os.environ.get("FLIGHT_PREDICTIONS", "artifacts/predictions.sqlite"), results_dir or "results/m3"))
-    build = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+    build = Path(os.environ.get("FLIGHT_FRONTEND_DIST") or Path(__file__).resolve().parents[1] / "frontend" / "dist")
     if build.is_dir():
         app.mount("/", StaticFiles(directory=build, html=True), name="frontend")
     return app

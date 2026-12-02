@@ -1,20 +1,25 @@
 <script setup>
 import { ref, computed, onMounted, watch, onBeforeUnmount, defineAsyncComponent } from 'vue'
-import echarts, { chartBase as base, chartAxis as axis } from './charts.js'
+import echarts, { chartBase as base, chartAxis as axis, palette, reducedMotion } from './charts.js'
 import Chart from './Chart.vue'
+import AirportBrief from './AirportBrief.vue'
+import AirportPicker from './AirportPicker.vue'
 import OperationsBrief from './OperationsBrief.vue'
 
 const RiskPage = defineAsyncComponent(() => import('./RiskPage.vue'))
 const ExperimentsPage = defineAsyncComponent(() => import('./ExperimentsPage.vue'))
 
+const replayContext = ref(null), replayVisit = ref(0), fromReplay = ref(false)
 const sections = { overview: '运行总览', routes: '航线探索', risk: '单班复盘', experiments: '方法验证' }
-const titles = {
-  overview: ['航空运行驾驶舱', '查看全美延误热点分布，从机场简报或图表联动进入细分分析。'],
-  routes: ['航线与时段探索', '围绕出发机场查看航线风险分布，对比全天时段差异并逐小时回放。'],
-  risk: ['延误风险与历史复盘', '查看已评分的真实航班，比较风险判断与实际结果。'],
-  experiments: ['实验与系统验证', '追溯数据、模型对比与大数据工程实验。']
+const titles = { overview: '航空运行驾驶舱', routes: '航线与时段探索', risk: '延误风险与历史复盘', experiments: '实验与系统验证' }
+const subtitles = {
+  overview: '全景监测 2024 年上半年全美航班运行档案、枢纽延误压力与全周时段波峰',
+  routes: '聚焦出发枢纽与航段连接，对照全天时段延误差异并逐小时回放演化过程',
+  risk: '基于五月验证集冻结阈值对六月真实航班离线回测，支持预测核验与四模型比对',
+  experiments: '完整披露时间切分评估、预警阈值取舍推演、全局特征重要性与存储基准实验'
 }
 
+const mapReady = ref(false), mapError = ref(''), mapChart = ref(null), menuOpen = ref(false)
 const carrierNames = {
   AA: '美航',
   DL: '达美',
@@ -37,7 +42,7 @@ const hourTicks = ['00时', '06时', '12时', '18时', '23时']
 
 const page = ref('overview'), month = ref(''), carrier = ref(''), origin = ref(''), dest = ref(''), hour = ref('')
 const choices = ref({ month: [], carrier: [], origin: [], dest: [] }), airports = ref({}), data = ref(null)
-const busy = ref(true), error = ref(''), ready = ref(false), geography = ref(null), elapsed = ref(0)
+const busy = ref(true), error = ref(''), ready = ref(false), elapsed = ref(0)
 let controller, timer
 
 const pct = v => v == null ? '—' : `${(v * 100).toFixed(1)}%`
@@ -50,22 +55,15 @@ const scope = computed(() => month.value || (data.value?.scope.months.length ? `
 const active = computed(() => Boolean(month.value || carrier.value || origin.value || dest.value || hour.value !== ''))
 const summary = computed(() => data.value?.summary || {})
 const outlying = code => { const a = airports.value[code]; return !a || a.lon < -125 || a.lon > -66 || a.lat < 24 || a.lat > 50 }
-const offmap = computed(() => (data.value?.airports || []).filter(a => outlying(a.origin)))
+const coordinatesReady = computed(() => Object.keys(airports.value).length > 0)
+const offmap = computed(() => coordinatesReady.value ? (data.value?.airports || []).filter(a => outlying(a.origin)) : [])
 const airportCoverage = computed(() => { const rows = data.value?.airports || []; return `${rows.filter(a => airports.value[a.origin]).length}/${rows.length}` })
 
-const colour = rate => rate == null ? '#64748b' : rate > 0.35 ? '#fb7185' : rate > 0.2 ? '#f59e0b' : '#2dd4bf'
+const colour = rate => rate == null ? palette.unknown : rate > 0.35 ? palette.mapHigh : rate > 0.2 ? palette.mapMid : palette.mapLow
 const rateTone = rate => rate == null ? '' : rate > 0.35 ? 'tone-high' : rate > 0.2 ? 'tone-mid' : 'tone-low'
-const rateTag = rate => rate == null ? '' : rate > 0.35 ? '偏高' : rate > 0.2 ? '中等' : '平稳'
+const rateTag = rate => rate == null ? '' : rate > 0.35 ? '偏高' : rate > 0.2 ? '中等' : '较低'
 
-const mapPillText = computed(() => {
-  if (page.value === 'routes') {
-    if (origin.value && dest.value) return `${origin.value} → ${dest.value}`
-    if (origin.value) return `${origin.value} · Top 20 航线`
-    if (dest.value) return `全部出发机场 → ${dest.value}`
-    return '全美主要航线'
-  }
-  return origin.value ? `${origin.value} · ${airportName(origin.value)}` : '全美出发机场'
-})
+const routeView = ref('list')
 
 const hourWindowText = computed(() => {
   if (hour.value === '') return '全部时段'
@@ -134,11 +132,12 @@ function reset() {
 }
 
 function changePage(value) {
-  if (page.value === value) return
+  if (page.value === value) { menuOpen.value = false; return }
   stopPlayback()
+  menuOpen.value = false
+  if (value !== 'experiments') fromReplay.value = false
   page.value = value
-  dest.value = ''
-  hour.value = ''
+  if (value === 'overview') { dest.value = ''; hour.value = '' }
   if (value === 'routes' && !origin.value) origin.value = choices.value.origin.includes('ATL') ? 'ATL' : choices.value.origin[0] || ''
   window.scrollTo({ top: 0 })
 }
@@ -146,6 +145,16 @@ function changePage(value) {
 function exploreAirport(code) {
   origin.value = code
   changePage('routes')
+}
+
+function openReplay() {
+  replayContext.value = { origin: origin.value, dest: dest.value, carrier: carrier.value, month: month.value, hour: hour.value }
+  replayVisit.value++
+  changePage('risk')
+}
+function showModelEvidence() {
+  fromReplay.value = true
+  changePage('experiments')
 }
 
 function stopPlayback() {
@@ -171,30 +180,35 @@ async function playback() {
 
 function retry() {
   if (ready.value) load()
-  else window.location.reload()
+  else initialize()
 }
 
 watch([page, month, carrier, origin, dest, hour], load)
 
-onMounted(async () => {
+async function loadMap() {
+  mapError.value = ''
+  const [points, map] = await Promise.allSettled([json('/maps/airports.json'), json('/maps/us-contiguous.geojson')])
+  if (points.status === 'fulfilled') airports.value = points.value
+  if (points.status === 'fulfilled' && map.status === 'fulfilled') {
+    echarts.registerMap('usa', map.value)
+    mapReady.value = true
+  } else {
+    mapError.value = '本地航图资源加载失败，仍可使用机场排名与筛选。'
+  }
+}
+async function initialize() {
+  error.value = ''
+  busy.value = true
   try {
-    const [opts, points, map, sources] = await Promise.all([
-      json('/api/filters'),
-      json('/maps/airports.json'),
-      json('/maps/us-contiguous.geojson'),
-      json('/maps/sources.json')
-    ])
-    choices.value = opts
-    airports.value = points
-    geography.value = sources
-    echarts.registerMap('usa', map)
+    choices.value = await json('/api/filters')
     ready.value = true
     await load()
   } catch (e) {
     error.value = e.message
     busy.value = false
   }
-})
+}
+onMounted(() => { loadMap(); initialize() })
 
 onBeforeUnmount(() => {
   controller?.abort()
@@ -206,11 +220,11 @@ const trend = computed(() => {
   const avg = summary.value.delay_rate == null ? null : +(summary.value.delay_rate * 100).toFixed(1)
   return {
     ...base,
-    grid: { left: 48, right: 24, top: 28, bottom: 30 },
+    grid: { left: 48, right: 24, top: 32, bottom: 28 },
     tooltip: {
       ...base.tooltip,
       trigger: 'axis',
-      axisPointer: { lineStyle: { color: '#38bdf8', type: 'dashed' } },
+      axisPointer: { lineStyle: { color: palette.action, type: 'dashed' } },
       formatter: params => {
         const p = params[0]
         const row = rows[p?.dataIndex]
@@ -225,21 +239,31 @@ const trend = computed(() => {
       type: 'category',
       boundaryGap: false,
       data: rows.map(r => r.month.slice(5)),
-      axisLabel: { color: '#94a3b8', fontSize: 11, formatter: '{value}月' }
+      axisLabel: { color: palette.axis, fontSize: 12.5, formatter: '{value}月' }
     },
     yAxis: {
       ...axis,
       type: 'value',
-      axisLabel: { color: '#94a3b8', fontSize: 11, formatter: '{value}%' }
+      axisLabel: { color: palette.axis, fontSize: 12.5, formatter: '{value}%' }
     },
     series: [{
       type: 'line',
       smooth: 0.25,
       symbol: 'circle',
-      symbolSize: 7,
+      symbolSize: 8,
       data: rows.map(r => r.delay_rate == null ? null : +(r.delay_rate * 100).toFixed(2)),
-      lineStyle: { color: '#38bdf8', width: 2.5 },
-      itemStyle: { color: '#38bdf8', borderColor: '#0f192b', borderWidth: 2 },
+      lineStyle: { color: palette.action, width: 3 },
+      itemStyle: { color: palette.action, borderColor: '#fff', borderWidth: 2.2 },
+      label: {
+        show: true,
+        position: 'top',
+        distance: 6,
+        formatter: '{c}%',
+        color: '#2b3f5c',
+        fontSize: 11.5,
+        fontWeight: 600,
+        fontFamily: 'JetBrains Mono, Cascadia Mono, Consolas, monospace'
+      },
       areaStyle: {
         color: {
           type: 'linear',
@@ -248,21 +272,24 @@ const trend = computed(() => {
           x2: 0,
           y2: 1,
           colorStops: [
-            { offset: 0, color: 'rgba(56, 189, 248, 0.24)' },
-            { offset: 1, color: 'rgba(56, 189, 248, 0.01)' }
+            { offset: 0, color: 'rgba(29, 91, 214, 0.20)' },
+            { offset: 1, color: 'rgba(29, 91, 214, 0.01)' }
           ]
         }
       },
       markLine: avg == null ? undefined : {
         silent: true,
         symbol: ['none', 'none'],
-        lineStyle: { color: '#64748b', type: 'dashed', width: 1 },
+        lineStyle: { color: '#64748b', type: 'dashed', width: 1.2 },
         label: {
           show: true,
-          position: 'insideEndTop',
+          position: 'insideStartTop',
           formatter: `范围均值 ${avg}%`,
-          color: '#94a3b8',
-          fontSize: 11
+          color: '#2b3f5c',
+          backgroundColor: 'rgba(238, 243, 251, 0.92)',
+          padding: [2, 7],
+          borderRadius: 4,
+          fontSize: 12
         },
         data: [{ yAxis: avg }]
       }
@@ -279,7 +306,7 @@ const ranking = computed(() => {
     tooltip: {
       ...base.tooltip,
       trigger: 'axis',
-      axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(56, 189, 248, 0.07)' } },
+      axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(29, 91, 214, 0.06)' } },
       formatter: params => {
         const p = params[0]
         const d = p?.data
@@ -295,7 +322,7 @@ const ranking = computed(() => {
     xAxis: {
       ...axis,
       type: 'value',
-      axisLabel: { color: '#94a3b8', fontSize: 11, formatter: '{value}%' }
+      axisLabel: { color: palette.axis, fontSize: 12.5, formatter: '{value}%' }
     },
     yAxis: {
       ...axis,
@@ -303,7 +330,7 @@ const ranking = computed(() => {
       splitLine: { show: false },
       data: rows.map(r => isRoutes ? (origin.value ? r.dest : `${r.origin} → ${r.dest}`) : r.carrier),
       axisLabel: {
-        color: '#cbd5e1',
+        color: palette.axis,
         fontSize: 12,
         fontFamily: isRoutes ? 'Cascadia Mono, Consolas, monospace' : undefined,
         formatter: val => isRoutes ? val : carrierShort(val)
@@ -311,9 +338,9 @@ const ranking = computed(() => {
     },
     series: [{
       type: 'bar',
-      barMaxWidth: 14,
+      barMaxWidth: 15,
       showBackground: true,
-      backgroundStyle: { color: 'rgba(30, 48, 74, 0.45)', borderRadius: [0, 4, 4, 0] },
+      backgroundStyle: { color: '#eef3f9', borderRadius: [0, 5, 5, 0] },
       data: rows.map(r => {
         const code = isRoutes ? (origin.value ? r.dest : `${r.origin} → ${r.dest}`) : r.carrier
         const dimmed = (!isRoutes && carrier.value && carrier.value !== r.carrier) || (isRoutes && dest.value && r.dest !== dest.value)
@@ -324,8 +351,8 @@ const ranking = computed(() => {
           dest: r.dest,
           planned: r.planned,
           itemStyle: {
-            color: colour(r.delay_rate),
-            borderRadius: [0, 4, 4, 0],
+            color: r.delay_rate == null ? palette.unknown : r.delay_rate > .35 ? palette.high : r.delay_rate > .2 ? palette.mid : palette.low,
+            borderRadius: [0, 5, 5, 0],
             opacity: dimmed ? 0.35 : 0.95
           }
         }
@@ -334,8 +361,9 @@ const ranking = computed(() => {
         show: true,
         position: 'right',
         formatter: '{c}%',
-        color: '#e2e8f0',
-        fontSize: 11,
+        color: palette.axis,
+        fontSize: 12.5,
+        fontWeight: 600,
         fontFamily: 'Cascadia Mono, Consolas, monospace'
       }
     }]
@@ -353,15 +381,15 @@ const heat = computed(() => ({
   xAxis: {
     type: 'category',
     data: Array.from({ length: 24 }, (_, i) => i),
-    axisLabel: { interval: 2, color: '#94a3b8', fontSize: 11, formatter: '{value}时' },
+    axisLabel: { interval: 2, color: palette.axis, fontSize: 12.5, formatter: '{value}时' },
     axisLine: { show: false },
     axisTick: { show: false },
-    splitArea: { show: true, areaStyle: { color: ['rgba(20, 34, 56, 0.45)', 'rgba(15, 25, 43, 0.25)'] } }
+    splitArea: { show: true, areaStyle: { color: ['#f2f6fb'] } }
   },
   yAxis: {
     type: 'category',
     data: weekdays,
-    axisLabel: { color: '#cbd5e1', fontSize: 11 },
+    axisLabel: { color: palette.axis, fontSize: 12.5 },
     axisLine: { show: false },
     axisTick: { show: false }
   },
@@ -373,17 +401,17 @@ const heat = computed(() => ({
     orient: 'horizontal',
     left: 'center',
     bottom: 2,
-    itemHeight: 140,
-    itemWidth: 8,
+    itemHeight: 160,
+    itemWidth: 9,
     text: ['≥50%', '0%'],
-    textStyle: { color: '#94a3b8', fontSize: 11 },
-    inRange: { color: ['#103b47', '#238282', '#e8a235', '#f4647a'] }
+    textStyle: { color: palette.axis, fontSize: 12.5 },
+    inRange: { color: ['#d6f5ef', '#2eb8a6', '#f5b841', '#ee7b30', '#d9385a'] }
   },
   series: [{
     type: 'heatmap',
     data: (data.value?.heatmap || []).filter(r => r.dep_hour != null && r.delay_rate != null).map(r => [r.dep_hour, r.weekday - 1, r.delay_rate * 100, r.eligible]),
-    itemStyle: { borderColor: '#0f192b', borderWidth: 2, borderRadius: 2 },
-    emphasis: { itemStyle: { borderColor: '#f1f5f9', borderWidth: 1.5 } }
+    itemStyle: { borderColor: '#ffffff', borderWidth: 2, borderRadius: 3 },
+    emphasis: { itemStyle: { borderColor: '#0b192c', borderWidth: 1.5 } }
   }]
 }))
 
@@ -398,7 +426,7 @@ const hours = computed(() => {
     tooltip: {
       ...base.tooltip,
       trigger: 'axis',
-      axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(56, 189, 248, 0.08)' } },
+      axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(29, 91, 214, 0.08)' } },
       formatter: params => {
         const p = params[0]
         const row = rows[p?.dataIndex]
@@ -413,8 +441,8 @@ const hours = computed(() => {
       type: 'category',
       data: rows.map(r => r.dep_hour ?? '未知'),
       axisLabel: {
-        color: '#94a3b8',
-        fontSize: 11,
+        color: palette.axis,
+        fontSize: 12.5,
         interval: 1,
         formatter: v => v === '未知' ? v : `${v}时`
       }
@@ -422,20 +450,32 @@ const hours = computed(() => {
     yAxis: {
       ...axis,
       type: 'value',
-      axisLabel: { color: '#94a3b8', fontSize: 11 }
+      axisLabel: { color: palette.axis, fontSize: 12.5 }
     },
     series: [{
       type: 'bar',
-      barMaxWidth: 14,
+      barMaxWidth: 15,
       data: rows.map(r => {
         const isSelected = hour.value !== '' && String(r.dep_hour) === String(hour.value)
         const dimmed = hour.value !== '' && !isSelected
         return {
           value: r.planned,
           itemStyle: {
-            color: isSelected ? '#7dd3fc' : '#38bdf8',
-            opacity: dimmed ? 0.28 : 0.9,
-            borderRadius: [3, 3, 0, 0]
+            color: isSelected
+              ? '#f59e0b'
+              : {
+                  type: 'linear',
+                  x: 0,
+                  y: 0,
+                  x2: 0,
+                  y2: 1,
+                  colorStops: [
+                    { offset: 0, color: '#3b78e7' },
+                    { offset: 1, color: '#1d5bd6' }
+                  ]
+                },
+            opacity: dimmed ? 0.28 : 0.94,
+            borderRadius: [4, 4, 0, 0]
           }
         }
       })
@@ -488,14 +528,14 @@ const mapOption = computed(() => {
         position: 'top',
         distance: 4,
         color: isPinned ? '#f8fafc' : '#cbd5e1',
-        fontSize: isPinned ? 11 : 10,
+        fontSize: isPinned ? 14 : 12,
         fontWeight: isPinned ? 700 : 500,
         fontFamily: 'Cascadia Mono, Consolas, monospace',
-        backgroundColor: 'rgba(9, 16, 29, 0.78)',
+        backgroundColor: 'rgba(8, 16, 30, 0.86)',
         borderColor: isPinned ? 'rgba(56, 189, 248, 0.65)' : 'rgba(51, 79, 115, 0.45)',
         borderWidth: isPinned ? 1 : 0.5,
-        borderRadius: 3,
-        padding: [2, 4]
+        borderRadius: 4,
+        padding: [3, 6]
       } : { show: false }
     }
   })
@@ -533,7 +573,14 @@ const mapOption = computed(() => {
       right: '4%',
       top: '6%',
       bottom: '5%',
-      itemStyle: { areaColor: '#16253c', borderColor: '#2d4463', borderWidth: 0.8 },
+      itemStyle: {
+        areaColor: '#152742',
+        borderColor: '#35537a',
+        borderWidth: 0.9,
+        shadowColor: 'rgba(3, 9, 20, 0.65)',
+        shadowBlur: 18,
+        shadowOffsetY: 5
+      },
       emphasis: { disabled: true },
       silent: false
     },
@@ -542,6 +589,14 @@ const mapOption = computed(() => {
         type: 'lines',
         coordinateSystem: 'geo',
         z: 2,
+        effect: {
+          show: isRoutes && !reducedMotion,
+          period: 5.2,
+          trailLength: 0.22,
+          symbol: 'circle',
+          symbolSize: 3,
+          color: '#e0f2fe'
+        },
         emphasis: { lineStyle: { width: 3, opacity: 1 } },
         data: isRoutes
           ? routes.map(r => {
@@ -570,7 +625,7 @@ const mapOption = computed(() => {
         type: 'scatter',
         coordinateSystem: 'geo',
         z: 3,
-        symbolSize: value => 4 + Math.sqrt(value[3] / max) * 20,
+        symbolSize: value => Math.max(3, Math.sqrt(value[3] / max) * 24),
         emphasis: {
           label: {
             show: true,
@@ -589,8 +644,8 @@ const mapOption = computed(() => {
         type: 'effectScatter',
         coordinateSystem: 'geo',
         z: 4,
-        showEffectOn: 'render',
-        rippleEffect: { brushType: 'stroke', scale: 2.8, period: 4.5 },
+        showEffectOn: reducedMotion ? 'emphasis' : 'render',
+        rippleEffect: { brushType: 'stroke', scale: 2.8, period: 4.2 },
         symbolSize: value => 6 + Math.sqrt(value[3] / max) * 20,
         data: focusPoints
       }
@@ -639,13 +694,14 @@ function mapClick(p) {
       <a class="brand" href="#" @click.prevent="changePage('overview')">
         <span class="brand-mark">
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 19L19 5M10 5h9v9" />
+            <path d="m3 13 18-9-7 17-3-7-8-1Z M11 14l10-10" />
           </svg>
         </span>
         <span>AEROLENS<small>航空运行分析</small></span>
       </a>
+      <button class="nav-toggle" :aria-expanded="menuOpen" @click="menuOpen=!menuOpen">分析导航 ☰</button>
       <div class="nav-label">分析工作台</div>
-      <nav aria-label="分析页面">
+      <nav aria-label="分析页面" :class="{expanded:menuOpen}">
         <button :class="{ selected: page === 'overview' }" @click="changePage('overview')">
           <svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 10h18M10 10v11" /></svg>
           运行驾驶舱
@@ -677,12 +733,12 @@ function mapClick(p) {
       <header class="page-header">
         <div>
           <div class="eyebrow">BTS 历史档案 <span aria-hidden="true">/</span> {{ sections[page] }}</div>
-          <h1>{{ titles[page][0] }}</h1>
-          <p>{{ titles[page][1] }}</p>
+          <h1>{{ titles[page] }}</h1>
+          <p class="page-subtitle">{{ subtitles[page] }}</p>
         </div>
         <div class="archive-tag">
           <span class="status-dot"></span>历史档案分析
-          <small>非实时航班跟踪</small>
+          <small>{{page==='risk'?'2024 年 6 月': '2024 年 1—6 月'}}</small>
         </div>
       </header>
 
@@ -702,20 +758,8 @@ function mapClick(p) {
               <option v-for="v in choices.carrier" :key="v" :value="v">{{ carrierLabel(v) }}</option>
             </select>
           </label>
-          <label class="airport-filter">
-            <span>出发机场</span>
-            <select aria-label="出发机场" v-model="origin">
-              <option value="">全部机场</option>
-              <option v-for="v in choices.origin" :key="v" :value="v">{{ v }} · {{ airportName(v) }}</option>
-            </select>
-          </label>
-          <label v-if="page === 'routes'" class="airport-filter">
-            <span>到达机场</span>
-            <select aria-label="到达机场" v-model="dest">
-              <option value="">全部目的地</option>
-              <option v-for="v in choices.dest" :key="v" :value="v">{{ v }} · {{ airportName(v) }}</option>
-            </select>
-          </label>
+          <AirportPicker label="出发机场" v-model="origin" :options="choices.origin" :airports="airports" all-label="全部机场" />
+          <AirportPicker v-if="page==='routes'" label="到达机场" v-model="dest" :options="choices.dest" :airports="airports" all-label="全部目的地" />
           <button class="reset" @click="reset" :disabled="!active">
             <svg class="inline-icon" aria-hidden="true" viewBox="0 0 16 16">
               <path d="M3 8a5 5 0 1 0 1.4-3.5L3 6m0-3v3h3" />
@@ -723,8 +767,8 @@ function mapClick(p) {
             重置筛选
           </button>
           <span class="filter-hint">
-            <span>{{ scope }}</span>
-            <strong>{{ num(summary.planned) }} 条计划航班</strong>
+            <span role="status">{{ busy ? '正在更新…' : error ? '数据暂不可用' : scope }}</span>
+            <strong v-if="!busy && data">{{ num(summary.planned) }} 条计划航班</strong>
           </span>
         </div>
 
@@ -743,14 +787,17 @@ function mapClick(p) {
       <div v-if="error && ['overview', 'routes'].includes(page)" class="error" role="alert">
         {{ error }} <button @click="retry">重新加载</button>
       </div>
-      <div v-if="busy && ['overview', 'routes'].includes(page)" class="loading" role="status">
+      <div v-if="busy && !data && ['overview', 'routes'].includes(page)" class="loading" role="status">
         正在读取所选范围的真实统计…
       </div>
 
-      <div v-if="data && ['overview', 'routes'].includes(page)" class="content" :class="{ pending: busy }">
+      <div v-if="data && ['overview', 'routes'].includes(page)" class="content" :class="{ pending: busy }" :aria-busy="busy" :inert="busy">
         <section class="kpi-grid">
-          <article class="kpi">
-            <div class="kpi-head"><span>计划航班量</span></div>
+          <article class="kpi kpi-accent tone-primary">
+            <div class="kpi-head">
+              <span>计划航班量</span>
+              <svg class="kpi-icon" aria-hidden="true" viewBox="0 0 20 20"><path d="M2.5 11.5L17.5 4.5 11.5 17.5 9.2 11.8 2.5 11.5Z" /></svg>
+            </div>
             <strong>{{ num(summary.planned) }}<small>班</small></strong>
             <p>当前筛选范围内的计划记录</p>
           </article>
@@ -762,19 +809,25 @@ function mapClick(p) {
             <strong :class="rateTone(summary.delay_rate)">{{ pct(summary.delay_rate) }}</strong>
             <p>{{ num(summary.delayed) }} / {{ num(summary.eligible) }} 个有效到达</p>
           </article>
-          <article class="kpi">
-            <div class="kpi-head"><span>航班取消率</span></div>
+          <article class="kpi kpi-accent tone-amber">
+            <div class="kpi-head">
+              <span>航班取消率</span>
+              <svg class="kpi-icon" aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" /><path d="M7.5 7.5l5 5M12.5 7.5l-5 5" /></svg>
+            </div>
             <strong class="amber">{{ pct(summary.cancellation_rate) }}</strong>
             <p>{{ num(summary.cancelled) }} 班取消 · 分母为计划航班</p>
           </article>
-          <article class="kpi">
-            <div class="kpi-head"><span>平均到达延误</span></div>
+          <article class="kpi kpi-accent tone-slate">
+            <div class="kpi-head">
+              <span>平均到达延误</span>
+              <svg class="kpi-icon" aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" /><path d="M10 6.5V10l2.5 1.8" /></svg>
+            </div>
             <strong>{{ summary.mean_arrival_delay == null ? '—' : summary.mean_arrival_delay.toFixed(1) }}<small>分钟</small></strong>
             <p>包含提前到达的负值</p>
           </article>
         </section>
 
-        <OperationsBrief :data="data" :routes="page === 'routes'" :city="airportName" @explore="exploreAirport" />
+        <OperationsBrief v-if="page==='routes' && dest && origin" :data="data" :airports="airports" @replay="openReplay" />
 
         <section v-if="page === 'routes'" class="playback panel" aria-label="计划出发小时回放">
           <div class="playback-meta">
@@ -801,34 +854,42 @@ function mapClick(p) {
             <div class="panel-heading">
               <div>
                 <h2>{{ page === 'overview' ? '机场运行分布' : '主要航线连接' }}</h2>
-                <p>{{ page === 'overview' ? '气泡大小表示航班量 · 颜色表示历史延误率 · 点击机场筛选' : '按航班量展示前 20 条航线 · 弧线颜色表示延误率 · 点击航线或目的地筛选' }}</p>
+                <p>{{ page === 'overview' ? '气泡面积表示计划航班量 · 颜色表示历史延误率 · 点击机场筛选' : '按航班量最多展示 20 条 · 航线颜色表示历史延误率' }}</p>
               </div>
-              <span class="pill">{{ mapPillText }}</span>
+              <button class="map-reset" :disabled="!mapReady" @click="mapChart?.resetView()">重置视图</button>
             </div>
-            <Chart v-if="ready" :option="mapOption" label="美国本土机场与历史延误分布地图，可点击机场筛选" @select="mapClick" />
+            <div v-if="mapError" class="map-state" role="alert">{{ mapError }} <button @click="loadMap">重试航图</button></div>
+            <div v-else-if="!mapReady" class="map-state" role="status">正在加载航图…</div>
+            <Chart v-else ref="mapChart" preserve-geo :option="mapOption" label="美国本土机场与历史延误分布地图，可点击机场筛选" @select="mapClick" />
             <div class="map-footer">
               <span class="legend-group">
-                <span><i class="dot-low"></i>≤20% 平稳</span>
+                <span><i class="dot-low"></i>≤20% 较低</span>
                 <span><i class="dot-mid"></i>20—35% 中等</span>
                 <span><i class="dot-high"></i>&gt;35% 偏高</span>
+                <span v-if="data.airports.some(r=>r.delay_rate==null) || (page==='routes' && data.routes.some(r=>r.delay_rate==null))"><i class="dot-unknown"></i>无有效到达</span>
               </span>
               <span class="map-tip">{{ page === 'overview' ? '滚轮缩放 · 默认标注 Top 6 枢纽' : '滚轮缩放 · 弧线为示意连接，线宽反映航班量' }}</span>
             </div>
           </section>
 
-          <section class="panel">
-            <div class="panel-heading">
-              <div>
-                <h2>{{ page === 'overview' ? '航司延误比较' : '主要目的地延误比较' }}</h2>
-                <p>按航班量选取前 8 项 · 点击条形联动筛选</p>
-              </div>
-              <span v-if="page === 'overview' && carrier" class="pill">{{ carrierShort(carrier) }}</span>
-              <span v-else-if="page === 'routes' && dest" class="pill">{{ dest }} · {{ airportName(dest) }}</span>
-            </div>
-            <Chart :option="ranking" label="主要航司或目的地的到达延误率比较" @select="selectRanking" />
+          <AirportBrief v-if="page==='overview'" :data="data" :airports="airports" @explore="exploreAirport" />
+          <section v-else-if="origin && dest" class="panel route-summary">
+            <div class="panel-heading"><h2>所选航线运行摘要</h2><span class="pill">{{hourWindowText}}</span></div>
+            <dl><div><dt>计划航班</dt><dd>{{num(summary.planned)}} 班</dd></div>
+              <div><dt>有效到达</dt><dd>{{num(summary.eligible)}} 班</dd></div>
+              <div><dt>延误 ≥15 分钟</dt><dd>{{num(summary.delayed)}} 班</dd></div>
+              <div><dt>到达延误率</dt><dd>{{pct(summary.delay_rate)}}</dd></div></dl>
+            <p>摘要随小时回放更新，全天时段对照保留整天样本。</p>
           </section>
+          <section v-else class="panel route-list"><div class="panel-heading"><div><h2>主要航线</h2><p>按计划航班量取前 {{routeView==='list'?20:8}} 条 · 选择航段查看全天对照</p></div>
+              <select v-model="routeView" aria-label="目的地比较视图"><option value="list">航线列表</option><option value="chart">延误率图</option></select></div>
+            <Chart v-if="routeView==='chart'" :option="ranking" label="主要航线延误率比较" @select="selectRanking" />
+            <div v-else class="route-list-body"><table><thead><tr><th>航段</th><th>计划航班</th><th>延误率</th></tr></thead>
+            <tbody><tr v-for="route in data.routes" :key="route.origin+route.dest"><td><button class="drill-link" @click="selectRoute(route.origin,route.dest)">{{route.origin}} → {{route.dest}}</button></td><td>{{num(route.planned)}}</td><td class="rate-cell" :class="rateTone(route.delay_rate)">{{pct(route.delay_rate)}}</td></tr></tbody></table>
+            <p v-if="!data.routes.length">所选范围暂无航线。</p></div></section>
         </div>
 
+        <OperationsBrief v-if="page==='routes' && !(origin && dest)" :data="data" :airports="airports" @replay="openReplay" />
         <div class="lower-grid">
           <section class="panel">
             <div class="panel-heading">
@@ -852,6 +913,17 @@ function mapClick(p) {
           </section>
         </div>
 
+          <section v-if="page==='overview'" class="panel carrier-panel">
+            <div class="panel-heading">
+              <div>
+                <h2>{{ page === 'overview' ? '航司延误比较' : '主要目的地延误比较' }}</h2>
+                <p>按航班量选取前 8 项 · 点击条形联动筛选</p>
+              </div>
+              <span v-if="page === 'overview' && carrier" class="pill">{{ carrierShort(carrier) }}</span>
+              <span v-else-if="page === 'routes' && dest" class="pill">{{ dest }} · {{ airportName(dest) }}</span>
+            </div>
+            <Chart :option="ranking" label="主要航司或目的地的到达延误率比较" @select="selectRanking" />
+          </section>
         <section class="panel coverage-panel">
           <div class="coverage-top">
             <div class="coverage-title">
@@ -859,7 +931,7 @@ function mapClick(p) {
               <p>{{ origin ? (airports[origin]?.name || '未匹配机场名称') : '全部指标均保留阿拉斯加、夏威夷、属地及无坐标机场记录' }}</p>
             </div>
             <div class="coverage-metrics">
-              <div><span>坐标匹配</span><strong>{{ airportCoverage }} 个出发机场</strong></div>
+              <div><span>坐标匹配</span><strong>{{coordinatesReady ? airportCoverage+' 个出发机场' : '坐标尚未加载'}}</strong></div>
               <div><span>备降航班</span><strong>{{ num(summary.diverted) }} 班</strong></div>
               <div><span>统计来源</span><strong>BTS / 2024</strong></div>
             </div>
@@ -884,7 +956,9 @@ function mapClick(p) {
         <div v-if="summary.planned === 0" class="empty">当前组合没有航班记录，请调整筛选条件。比例显示为“—”。</div>
       </div>
 
-      <RiskPage v-if="page === 'risk'" />
+      <KeepAlive :max="1"><RiskPage v-if="page === 'risk'" :key="replayVisit" :context="replayContext" :airports="airports"
+        @routes="changePage('routes')" @evidence="showModelEvidence" /></KeepAlive>
+      <button v-if="page==='experiments' && fromReplay" class="back-link" @click="changePage('risk')">← 返回单班判断</button>
       <ExperimentsPage v-if="page === 'experiments'" />
 
       <footer>

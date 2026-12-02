@@ -8,7 +8,11 @@
 
 封面和贡献页尚需补齐真实组名、成员姓名/学号/班级与实际分工。老师要求各成员按实际承担部分讲解，当前无配音录屏不代替本人讲解。课程材料第16周提交，具体日期以教师通知为准。报告格式没有硬性限定，本版采用PDF，另保留可编辑文字源稿。
 
-## 本机演示
+## 组员录屏
+
+第一次克隆后，在仓库根目录运行 `python scripts/record_demo.py`。固定版数据库和网页会自动下载，详细环境要求与手动下载方法见[项目首页](../README.md)。[PPT](flight-risk-defense.pptx) 第 14 页列出操作顺序，第 15 页供四人自行认领。
+
+## 已有 WSL 开发环境
 
 WSL项目根目录执行 `bash scripts/start_demo.sh`，浏览器打开 http://localhost:18000/ 。Windows可在项目根目录执行 `powershell -File scripts/start_demo.ps1`。需要默认WSL发行版拥有README中的独立Python依赖，且本地数据库和frontend/dist已生成。若端口已有项目服务直接访问，不要重复启动。
 
@@ -20,4 +24,4 @@ WSL项目根目录执行 `bash scripts/start_demo.sh`，浏览器打开 http://l
 
 代码包供阅读和按README复现；演示包无需重跑ETL与训练，但仍需要Python依赖。它们不等同于免安装的Windows可执行程序。ZIP中的package-manifest.json记录文件SHA256和打包时的源代码提交。
 
-GitHub为私有仓库 https://github.com/hbhjt/flight-risk-system 。仓库上传与向教师正式提交相互独立。
+GitHub为公开仓库 https://github.com/hbhjt/flight-risk-system 。仓库上传与向教师正式提交相互独立。
