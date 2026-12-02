@@ -7,7 +7,7 @@
 安装 Python 3.10–3.12（含 pip、venv）和 Git，在终端运行：
 
 ```sh
-git clone --branch recording-2026-12-02.1 --depth 1 https://github.com/hbhjt/flight-risk-system.git
+git clone --branch recording-v1 --depth 1 https://github.com/hbhjt/flight-risk-system.git
 cd flight-risk-system
 python scripts/record_demo.py
 ```
