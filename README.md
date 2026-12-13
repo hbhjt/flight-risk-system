@@ -2,23 +2,27 @@
 
 基于BTS官方数据、HDFS、Spark、FastAPI和Vue的课程项目。
 
+## 四人录屏材料
+
+[打包下载 16 页 PPT、离线提词器与逐页讲稿](https://github.com/hbhjt/flight-risk-system/releases/download/recording-v2.3/AEROLENS-recording-kit.zip) · [在线阅读讲稿](https://github.com/hbhjt/flight-risk-system/blob/recording-v2.3/delivery/defense-notes.md) · [单独下载 PPT](https://github.com/hbhjt/flight-risk-system/releases/download/recording-v2.3/flight-risk-defense.pptx)
+
+组长讲第 1–4 页，A 讲第 5–8 页，C 讲第 9–11 页，B 讲第 12–16 页。解压后用浏览器打开 `speaker-guide.html`，点击角色可查看对应台词、代码和网页操作。PPT 也内置了四个自定义放映和逐页备注。
+
 ## 小组录屏快速启动
 
-组员统一使用 `recording-v2.2`。安装 Python 3.10–3.12（含 pip、venv）和 Git，在终端运行以下命令。它们会新建独立的录屏目录。
+组员统一使用 `recording-v2.3`。安装 Python 3.10–3.12（含 pip、venv）和 Git，在终端运行以下命令。它们会新建独立的录屏目录。
 
 ```sh
-git clone --branch recording-v2.2 --depth 1 https://github.com/hbhjt/flight-risk-system.git aerolens-recording-v2.2
-cd aerolens-recording-v2.2
+git clone --branch recording-v2.3 --depth 1 https://github.com/hbhjt/flight-risk-system.git aerolens-recording-v2.3
+cd aerolens-recording-v2.3
 python scripts/record_demo.py
 ```
 
 首次运行需联网，分段下载并校验约 102 MiB 的配套演示包（下载中断可重跑同一命令续传），并安装 FastAPI 和 Uvicorn。看到服务启动后打开 [本机工作台](http://localhost:18000/)。再次录制只需最后一行命令；按 Ctrl+C 停止。macOS / Linux 可将 `python` 换为 `python3`。录屏环境独立保存在当前仓库的 `.runtime/recording/`。
 
-下载缓慢时可从[固定版本的发布页](https://github.com/hbhjt/flight-risk-system/releases/tag/recording-v2.2)手动下载 `aerolens-recording-data.zip`，或接收同学转发的同一文件，然后运行 `python scripts/record_demo.py --bundle "ZIP的完整路径"`。脚本校验 SHA-256，再载入两个 SQLite 库和匹配的网页，无需安装 Node、Java、HDFS 或 Spark。默认端口已被占用时运行 `python scripts/record_demo.py --port 18001`，手动打开 http://localhost:18001/ 。PPT 第 14 页的链接使用默认端口 18000。
+下载缓慢时可从[固定版本的发布页](https://github.com/hbhjt/flight-risk-system/releases/tag/recording-v2.3)手动下载 `aerolens-recording-data.zip`，或接收同学转发的同一文件，然后运行 `python scripts/record_demo.py --bundle "ZIP的完整路径"`。脚本校验 SHA-256，再载入两个 SQLite 库和匹配的网页，无需安装 Node、Java、HDFS 或 Spark。默认端口已被占用时运行 `python scripts/record_demo.py --port 18001`，手动打开 http://localhost:18001/ 。PPT 第 4、10 页的链接使用默认端口 18000。
 
-已安装 `recording-v2.1` 的组员可以继续用原有工作台，只需[下载本次修订的 PPT](https://github.com/hbhjt/flight-risk-system/releases/download/recording-v2.2/flight-risk-defense.pptx)。两版使用相同的网页和演示数据。
-
-**录屏材料**：[15 页公开版 PPT](delivery/flight-risk-defense.pptx)（第 14 页有三分钟路线） · [逐步操作与双尺寸截图](docs/workbench_review.md) · [讲解提纲](delivery/defense-notes.md)。启动后总览应显示 3,461,319 班；六月 DFW → LAX 有 602 班计划、594 班有效到达。复盘使用 6 月 1 日 AA1639。
+已安装 `recording-v2.1` 或 `recording-v2.2` 的组员可复用现有工作台，只需下载新版录屏材料。启动后总览应显示 3,461,319 班，六月 DFW 至 LAX 应显示 602 班计划、594 班有效到达。6 月 1 日依次选择 AA1639 和 AA2845，核对正确排除和漏报两种结果。[网页操作与截图](docs/workbench_review.md)
 
 ## 当前进度
 
@@ -167,7 +171,7 @@ bash scripts/run_benchmark.sh
 
 ## 课程交付材料
 
-[交付目录](delivery/README.md)包含12页报告、15页可编辑PPT、真实无配音视频和讲解稿。封面与贡献页需填写实际组员资料，不应直接把空白版本作为最终个人提交。启动已发布演示：`bash scripts/start_demo.sh`，Windows可运行`scripts/start_demo.ps1`。
+[交付目录](delivery/README.md)包含12页报告、16页可编辑PPT、真实无配音视频和讲解稿。封面与贡献页需填写实际组员资料，不应直接把空白版本作为最终个人提交。录屏使用 `python scripts/record_demo.py`。
 
 代码与材料打包：`python scripts/package_delivery.py`；包含本地已发布数据库与前端构建的演示包：`python scripts/package_delivery.py --with-data`。两种ZIP均不提交GitHub，包内含文件清单和校验和。
 

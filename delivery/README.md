@@ -2,15 +2,16 @@
 
 - flight-risk-report.pdf：12页报告，覆盖需求、架构、技术、过程、结果、问题和总结。
 - report-source.md：报告文字与表格源稿，支持后续修改。图片路径指向docs/images。
-- flight-risk-defense.pptx：15页可编辑答辩PPT，模型/数据/工程表格均为原生可编辑表格。
+- [16 页四人连续讲解 PPT](https://github.com/hbhjt/flight-risk-system/releases/download/recording-v2.3/flight-risk-defense.pptx)，内含分段放映、逐页讲稿、真实航班复盘和可编辑图表。
+- [离线提词器](https://github.com/hbhjt/flight-risk-system/releases/download/recording-v2.3/speaker-guide.html)，下载后用浏览器打开，按角色筛选讲解和代码。
 - flight-risk-demo.mp4：54.96 秒真实系统录屏，1366×768，内嵌中文字幕，无配音。
-- defense-notes.md：逐页讲解重点、视频配合说明和答辩问题。
+- [在线逐页讲解稿](defense-notes.md)，附各段时长、代码链接和常见问题。
 
 封面和贡献页尚需补齐真实组名、成员姓名/学号/班级与实际分工。老师要求各成员按实际承担部分讲解，当前无配音录屏不代替本人讲解。课程材料第16周提交，具体日期以教师通知为准。报告格式没有硬性限定，本版采用PDF，另保留可编辑文字源稿。
 
 ## 组员录屏
 
-从[录屏版发布页](https://github.com/hbhjt/flight-risk-system/releases/tag/recording-v2.2)获取配套版本，按项目首页命令克隆后，在仓库根目录运行 `python scripts/record_demo.py`。固定版数据库和网页会自动下载，详细环境要求与手动下载方法见[项目首页](../README.md)。[PPT](flight-risk-defense.pptx) 第 14 页列出操作顺序，第 15 页供四人自行认领。
+从[录屏版发布页](https://github.com/hbhjt/flight-risk-system/releases/tag/recording-v2.3)获取配套版本，按项目首页命令克隆后，在仓库根目录运行 `python scripts/record_demo.py`。固定版数据库和网页会自动下载，详细环境要求与手动下载方法见[项目首页](../README.md)。[下载讲解材料包](https://github.com/hbhjt/flight-risk-system/releases/download/recording-v2.3/AEROLENS-recording-kit.zip)，第 2 页列出四人分工。组长 1–4 页、A 5–8 页、C 9–11 页、B 12–16 页。
 
 ## 已有 WSL 开发环境
 
